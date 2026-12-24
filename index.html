@@ -52,18 +52,58 @@ function draw(now) {
 }
 requestAnimationFrame(draw);
 function sorry(text) { const s = document.getElementById('say'); s.textContent = text; s.style.display = 'block'; }
+
+// 1. The engine builds every surface twice at the start: once for how this game draws, once for a hall with a sky, fog and
+//    light maps, which it never has. On a tablet that second half is the longest part of the wait. It gets empty programs.
+(function () {
+	const P = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype;
+	if (!P) return;
+	const make = P.createShader, source = P.shaderSource, kind = new WeakMap();
+	P.createShader = function (type) { const s = make.call(this, type); if (s) kind.set(s, type); return s; };
+	P.shaderSource = function (s, text) {
+		const top = text.slice(0, 1600);
+		if (/^#define USE_RADIANCE_MAP/m.test(top) && !/^#define DISABLE_(LIGHTMAP|FOG)/m.test(top))
+			text = kind.get(s) === 0x8B31 ? '#version 300 es\nvoid main() { gl_Position = vec4(2.0); }' : '#version 300 es\nprecision mediump float;\nvoid main() {}';
+		return source.call(this, s, text);
+	};
+})();
+
+// 2. A tablet that runs out of room takes the picture away and leaves the sound: a black court with a clock ticking. Then the
+//    page opens again by itself and he goes on where he was (scripts/title/boot.gd reads "back"). Not for ever, though.
+let began = false, leaving = false;
+function again(why) {
+	if (leaving) return;
+	leaving = true; console.warn('opening again: ' + why);
+	let past = []; try { past = JSON.parse(sessionStorage.getItem('again') || '[]'); } catch (e) {}
+	past = past.filter(t => Date.now() - t < 600000);
+	const open = () => { try { sessionStorage.setItem('again', JSON.stringify([...past, Date.now()])); } catch (e) {} location.replace(location.pathname + (began ? '?back=1' : '')); };
+	if (past.length < 3) return setTimeout(open, 700); // (the save is still on its way to the disk)
+	sorry('This device ran out of room for the court. Close a few other tabs, then tap here. Your term is saved.');
+	addEventListener('pointerdown', () => { past = []; open(); }, { once: true });
+}
+document.getElementById('canvas').addEventListener('webglcontextlost', e => { e.preventDefault(); e.stopImmediatePropagation(); again('the picture was taken away'); }, true);
+addEventListener('error', e => { if (/RuntimeError|abort|out of memory|unreachable/i.test(String(e.message))) again(e.message); });
+
+// 3. The rain is heavy and the line is bad: what doesn't arrive is asked for again.
+const ask = window.fetch.bind(window);
+window.fetch = async function (what, how) {
+	for (let n = 0; ; n++) {
+		try { const r = await ask(what, how); if (r.ok || r.status < 500 || n > 3) return r; } catch (e) { if (n > 3) throw e; }
+		await new Promise(r => setTimeout(r, 1000 * 2 ** n));
+	}
+};
 </script>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":71908436,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":57994360,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 if (missing.length) sorry('The court cannot sit in this browser. Missing: ' + missing.join(', '));
 else engine.startGame({ onProgress(now, all) { if (now > 0 && all > 0) got = 0.92 * now / all; } }).then(() => {
-	got = 1; // the game draws the same door now; this one steps aside
+	got = 1; began = true; // the game draws the same door now; this one steps aside
 	setTimeout(() => { wait.style.opacity = 0; setTimeout(() => { over = true; wait.remove(); }, 300); }, 120);
-}, (e) => { console.error(e); sorry('The court could not open. Please load the page again.'); });
+}, (e) => { console.error(e); again('it did not open'); });
 </script>
 </body>
 </html>
