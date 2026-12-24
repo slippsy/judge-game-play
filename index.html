@@ -36,6 +36,7 @@ function fit() {
 	if (Math.abs(f - k) < 0.03) f = Math.min(f, k);
 	const box = [document.getElementById('canvas'), wait];
 	for (const c of box) {
+		c.style.imageRendering = f === k ? 'pixelated' : 'auto'; // (Windows at 150 percent is never quite exact)
 		if (c.width !== 640 * k || c.height !== 360 * k) { c.width = 640 * k; c.height = 360 * k; }
 		c.style.width = Math.round(640 * f) / r + 'px'; c.style.height = Math.round(360 * f) / r + 'px';
 		c.style.left = Math.floor((w - 640 * f) / 2) / r + 'px'; c.style.top = Math.floor((h - 360 * f) / 2) / r + 'px';
