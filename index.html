@@ -122,7 +122,7 @@ async function surely(what, how) {
 }
 // 5. The game comes in pieces (tools: split_pck.py), each named by what is in it: a browser that has one from the last time keeps it.
 //    Four are on their way at once; they are handed on in their order, as if it were one file.
-const PARTS = [["a7dd0245c2c5f92f",112],["cb1d001e3e516976",3347696],["06037f041d84dd01",3117120],["42e0c171804ea6a5",3369648],["8805a4739719019e",3050352],["9788549a1a3f926d",3100432],["1c46ecfa7e6575c9",8120688],["d8d819c6e5af27ba",3347088],["b5f7a5e48dff4d40",8655136],["17efd38bcc34dfa3",4634624],["8c87d2cbfee34975",3249488],["c20f1e09fa33d2f1",3488784],["e5dafda08d5ff483",3017872],["e9d840b4e48f4603",3038640],["2ee118e248664727",3227648],["87b792d70817bf75",3102096],["61fe6e8f4bb06540",3009296],["2536f67645180f08",3150080],["3c65a9a88eeec6b0",3005344],["b24ba8b7406b0730",3003632],["0853db3b53d3f7ae",3015680],["b386b749ec45d7e7",3221200],["7a8edbb44976624d",3047824],["a15cb7a697633e29",6113344],["e428f0c1696cb0b0",3656224],["0ba52af3171acaf5",5754032],["810591d51cc254db",772400],["9e4b466a64102cc8",688780]];
+const PARTS = [["592e1d383fcd4d63",112],["5d80ae1d17645ed1",3347696],["06037f041d84dd01",3117120],["3778542ff0e703ed",5129072],["627f0f303c8760fb",3342944],["466494ccf04bf9a8",3018256],["6afac63fe5bc08f6",9968656],["390f10dfa1379f3a",3347088],["93fcfbdab04afb39",8655120],["17efd38bcc34dfa3",4634624],["8c87d2cbfee34975",3249488],["c20f1e09fa33d2f1",3488784],["e5dafda08d5ff483",3017872],["e9d840b4e48f4603",3038640],["2ee118e248664727",3227648],["87b792d70817bf75",3102096],["61fe6e8f4bb06540",3009296],["2536f67645180f08",3150080],["3c65a9a88eeec6b0",3005344],["b24ba8b7406b0730",3003632],["0853db3b53d3f7ae",3015680],["b386b749ec45d7e7",3221200],["7a8edbb44976624d",3047824],["076836b9943dc9be",8519936],["c1be98699c29deac",4881696],["a2693ac8f2ab53ab",2927680],["cc6ef68b28c86c70",697628]];
 async function piece([name, size]) {
 	for (let n = 0; ; n++) {
 		try {
@@ -157,7 +157,7 @@ window.fetch = async function (what, how) {
 </script>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":98305260,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":102165212,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 GODOT_CONFIG.canvasResizePolicy = 0; // fit() above decides
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
