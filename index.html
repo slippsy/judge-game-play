@@ -114,16 +114,50 @@ addEventListener('fullscreenchange', () => { try { localStorage.setItem('windowe
 
 // 4. The rain is heavy and the line is bad: what doesn't arrive is asked for again.
 const ask = window.fetch.bind(window);
-window.fetch = async function (what, how) {
+async function surely(what, how) {
 	for (let n = 0; ; n++) {
 		try { const r = await ask(what, how); if (r.ok || r.status < 500 || n > 3) return r; } catch (e) { if (n > 3) throw e; }
 		await new Promise(r => setTimeout(r, 1000 * 2 ** n));
 	}
+}
+// 5. The game comes in pieces (tools: split_pck.py), each named by what is in it: a browser that has one from the last time keeps it.
+//    Four are on their way at once; they are handed on in their order, as if it were one file.
+const PARTS = [["43bcab63beee5166",112],["8a451c1dcda9aca5",3347696],["06037f041d84dd01",3117120],["3c596f4f46e84a41",3369648],["cd8b5115a967a41b",3050304],["eaec0edff635912d",9499568],["5bce6de7f82ef24c",3339584],["8c14ddace6c43d82",8337088],["17efd38bcc34dfa3",4634624],["8c87d2cbfee34975",3249488],["c20f1e09fa33d2f1",3488784],["e5dafda08d5ff483",3017872],["e9d840b4e48f4603",3038640],["2ee118e248664727",3227648],["87b792d70817bf75",3102096],["61fe6e8f4bb06540",3009296],["2536f67645180f08",3150080],["3c65a9a88eeec6b0",3005344],["b24ba8b7406b0730",3003632],["0853db3b53d3f7ae",3015680],["b386b749ec45d7e7",3221200],["7a8edbb44976624d",3047824],["13543a17a21abf9c",3030400],["1bedfb8aa0f6fd6e",5504224],["6882a155414010cc",3124784],["487614e41afaa5e6",710144],["f66198a6048b64be",682916]];
+async function piece([name, size]) {
+	for (let n = 0; ; n++) {
+		try {
+			const r = await surely('p/' + name);
+			if (!r.ok) throw new Error(r.status + ' ' + name);
+			const b = new Uint8Array(await r.arrayBuffer());
+			if (b.length === size) return b;
+			throw new Error('short ' + name);
+		} catch (e) { if (n > 2) throw e; }
+		await new Promise(r => setTimeout(r, 1500 * 2 ** n));
+	}
+}
+function together() {
+	const coming = [];
+	let sent = 0;
+	const order = () => { while (coming.length < Math.min(PARTS.length, sent + 4)) { const p = piece(PARTS[coming.length]); p.catch(() => {}); coming.push(p); } };
+	const body = new ReadableStream({
+		async pull(to) {
+			if (sent === PARTS.length) return to.close();
+			order();
+			const b = await coming[sent];
+			coming[sent++] = null;
+			order();
+			to.enqueue(b);
+		}
+	});
+	return new Response(body, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(PARTS.reduce((n, p) => n + p[1], 0)) } });
+}
+window.fetch = async function (what, how) {
+	return PARTS.length && /(^|\/)index\.pck$/.test(String(what && what.url || what)) ? together() : surely(what, how);
 };
 </script>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":92325684,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":92325796,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 GODOT_CONFIG.canvasResizePolicy = 0; // fit() above decides
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
