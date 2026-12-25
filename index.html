@@ -122,7 +122,7 @@ async function surely(what, how) {
 }
 // 5. The game comes in pieces (tools: split_pck.py), each named by what is in it: a browser that has one from the last time keeps it.
 //    Four are on their way at once; they are handed on in their order, as if it were one file.
-const PARTS = [["592e1d383fcd4d63",112],["5d80ae1d17645ed1",3347696],["06037f041d84dd01",3117120],["3778542ff0e703ed",5129072],["627f0f303c8760fb",3342944],["466494ccf04bf9a8",3018256],["6afac63fe5bc08f6",9968656],["390f10dfa1379f3a",3347088],["93fcfbdab04afb39",8655120],["17efd38bcc34dfa3",4634624],["8c87d2cbfee34975",3249488],["c20f1e09fa33d2f1",3488784],["e5dafda08d5ff483",3017872],["e9d840b4e48f4603",3038640],["2ee118e248664727",3227648],["87b792d70817bf75",3102096],["61fe6e8f4bb06540",3009296],["2536f67645180f08",3150080],["3c65a9a88eeec6b0",3005344],["b24ba8b7406b0730",3003632],["0853db3b53d3f7ae",3015680],["b386b749ec45d7e7",3221200],["7a8edbb44976624d",3047824],["076836b9943dc9be",8519936],["c1be98699c29deac",4881696],["a2693ac8f2ab53ab",2927680],["cc6ef68b28c86c70",697628]];
+const PARTS = [["36df8a0439561d40",112],["b467995019b2195a",3347696],["06037f041d84dd01",3117120],["3b32fe8e0bccd485",5206720],["52f0849d5a6a35b9",3342912],["02cff3f0c1f239f6",3018256],["17611e502f014416",9968656],["005604c447a83d8a",3347072],["9311fc06a9b2ffa4",8655120],["17efd38bcc34dfa3",4634624],["8c87d2cbfee34975",3249488],["c20f1e09fa33d2f1",3488784],["e5dafda08d5ff483",3017872],["cb809cceaed3e8c0",3016960],["ba77decd631b29d0",3162832],["944a95e91ba4df92",3039360],["f8a855badfef2caf",3166832],["618ad6d75d504e9b",3104848],["729e5f1c98ce1183",3035104],["414cfb570e93f289",3055680],["971a7ccb90cd3d20",3010400],["797c1018ec06c0c8",3188816],["c65d816e242a5daf",3087648],["38c2260cd7b2123d",3091584],["eea1ff5024bb98ad",3594976],["d948f1e817a528c5",5407488],["837d1b11ad40683b",8112720],["d1d2268ee46bf857",687664],["af8cff6026578d23",712160]];
 async function piece([name, size]) {
 	for (let n = 0; ; n++) {
 		try {
@@ -157,7 +157,7 @@ window.fetch = async function (what, how) {
 </script>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":102165212,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":106869504,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 GODOT_CONFIG.canvasResizePolicy = 0; // fit() above decides
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
