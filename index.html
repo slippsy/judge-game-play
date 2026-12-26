@@ -122,7 +122,7 @@ async function surely(what, how) {
 }
 // 5. The game comes in pieces (tools: split_pck.py), each named by what is in it: a browser that has one from the last time keeps it.
 //    Four are on their way at once; they are handed on in their order, as if it were one file.
-const PARTS = [["e5ea8bbf0918569d",112],["7f9d202a5d96c7cc",5458944],["0e0c55ad958fafe7",3040320],["2e091bd03b5d20b5",3875936],["714160c1ae4f49a7",4253280],["5d0e35f215f615c7",3343024],["ea496354b450130a",3018736],["643572858e03a7ca",10318704],["d84f257cd3141292",3352080],["1e9008d0b9448837",8659664],["17efd38bcc34dfa3",4634624],["8c87d2cbfee34975",3249488],["3d9d03e203eff01c",3713984],["154cd060987389cd",3025488],["278797e06e0bc7f2",3039472],["9b61f002ca94fd16",3196880],["5b58db72cd7cf982",3091184],["696cc6638ece2d83",3026800],["813c9ba26d0917f3",3112496],["9daed1669d0b007f",3135504],["f083dc1411892974",3241392],["3a6df02e6897d492",3044736],["eb67462175b1d56e",3023344],["48c89458cf24b60d",3174928],["50d349f218587294",3136032],["d4ba8664640c6b10",3034512],["911a28be52ae6779",6718224],["938a99dd161a0956",4684848],["55bfc4e41622ba3d",4880976],["35e8b22c63d20530",3099552],["3fe109a0029ce29d",755276]];
+const PARTS = [["e3de38db76371b02",112],["253b10c2756eec4a",5458960],["0e0c55ad958fafe7",3040320],["88d9a5b1d566f3b9",3875936],["11556f346eb6f668",4253264],["5d0e35f215f615c7",3343024],["31cd463bde674683",3018736],["57055f3c4fd74b50",10318704],["da59e13ac419c6d5",3352048],["637802e23c7ce3f0",8659648],["17efd38bcc34dfa3",4634624],["8c87d2cbfee34975",3249488],["f9f7563e4676cea6",3713696],["154cd060987389cd",3025488],["278797e06e0bc7f2",3039472],["9b61f002ca94fd16",3196880],["5b58db72cd7cf982",3091184],["696cc6638ece2d83",3026800],["813c9ba26d0917f3",3112496],["9daed1669d0b007f",3135504],["f083dc1411892974",3241392],["3a6df02e6897d492",3044736],["eb67462175b1d56e",3023344],["48c89458cf24b60d",3174928],["50d349f218587294",3136032],["88c5afad48c88da7",3034512],["92b82f77395052c0",6718224],["b78acf566a751773",4684848],["55bfc4e41622ba3d",4880976],["1c5a8c050251e69c",3099552],["fa0329f4973a1c48",755276]];
 async function piece([name, size]) {
 	for (let n = 0; ; n++) {
 		try {
@@ -157,7 +157,7 @@ window.fetch = async function (what, how) {
 </script>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":117340540,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":117340204,"index.wasm":37695054},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 GODOT_CONFIG.canvasResizePolicy = 0; // fit() above decides
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
