@@ -18224,6 +18224,188 @@ metadata={
 }
             shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+uniform sampler2D sheet : filter_nearest, repeat_disable;
+uniform float nearer = 0.0;
+uniform float gone = 0.0;
+uniform float crisp = 0.9;
+varying highp vec3 on;
+void vertex() {
+	on = vec3(UV, UV2.x);
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	v.xyz *= max(1.0 - nearer / length(v.xyz), 0.05);
+	POSITION = PROJECTION_MATRIX * v;
+}
+const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+bool left_out(vec2 at) { return (BAYER[(int(at.x) & 3) + (int(at.y) & 3) * 4] + 0.5) / 16.0 < gone; }
+vec3 nearest(vec3 c, vec4 seen[16]) {
+	float best = 9.0;
+	vec3 pick = c;
+	for (int i = 0; i < 16; i++) {
+		if (seen[i].a < 0.5) continue;
+		vec3 d = (c - seen[i].rgb) * vec3(0.9, 1.2, 0.8);
+		float dd = dot(d, d);
+		if (dd < best) { best = dd; pick = seen[i].rgb; }
+	}
+	return pick;
+}
+vec3 shown(vec3 pick) {
+	return OUTPUT_IS_SRGB ? pick : mix(pick / 12.92, pow((pick + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), pick));
+}
+void fragment() {
+	if (left_out(FRAGCOORD.xy)) discard;
+	vec2 size = vec2(textureSize(sheet, 0));
+	vec2 at = on.xy / on.z * size;
+	vec2 dx = dFdx(at);
+	vec2 dy = dFdy(at);
+	vec2 q = floor(at);
+	if (max(length(dx), length(dy)) < 1.01) {
+		vec4 t = q.x < 0.0 || q.y < 0.0 || q.x >= size.x || q.y >= size.y ? vec4(0.0) : texelFetch(sheet, ivec2(q), 0);
+		if (t.a < 0.5) discard;
+		ALBEDO = shown(t.rgb);
+	} else {
+		vec3 sum = vec3(0.0);
+		float cover = 0.0;
+		float near = 0.0;
+		vec4 seen[16];
+		for (int i = 0; i < 16; i++) {
+			vec2 o = (vec2(float(i & 3), float(i >> 2)) + 0.5) / 4.0 - 0.5;
+			q = floor(at + dx * o.x + dy * o.y);
+			vec4 t = q.x < 0.0 || q.y < 0.0 || q.x >= size.x || q.y >= size.y ? vec4(0.0) : texelFetch(sheet, ivec2(q), 0);
+			seen[i] = t;
+			sum += t.rgb * t.a;
+			cover += t.a;
+			if (t.a > 0.5 && t.r > 0.8 && t.r - t.b > 0.18) near += 1.0;
+		}
+		if (cover < 8.0) discard;
+		vec3 wide = vec3(0.0);
+		float count = 0.0;
+		float flesh = 0.0;
+		for (int i = 0; i < 16; i++) {
+			vec2 o = ((vec2(float(i & 3), float(i >> 2)) + 0.5) / 4.0 - 0.5) * 3.0;
+			q = floor(at + dx * o.x + dy * o.y);
+			vec4 t = q.x < 0.0 || q.y < 0.0 || q.x >= size.x || q.y >= size.y ? vec4(0.0) : texelFetch(sheet, ivec2(q), 0);
+			wide += t.rgb * t.a;
+			count += t.a;
+			if (t.a > 0.5 && t.r > 0.8 && t.r - t.b > 0.18) flesh += 1.0;
+		}
+		vec3 mean = sum / cover;
+		vec3 pick = nearest(mean + (mean - wide / max(count, 1.0)) * crisp, seen);
+		if (length(dx) > 2.5 && pick.r < 0.65 && (flesh >= 5.0 && pick.r > 0.4 && pick.r > pick.g * 1.8 || flesh >= 7.0 && near >= 4.0)) pick = vec3(0.8627, 0.4980, 0.3451);
+		ALBEDO = shown(pick);
+	}
+}
+              shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://shaders/cast_cells.gdshaderinc"
+uniform vec2 head_shift = vec2(0.0);
+uniform vec2 body_shift = vec2(0.0);
+uniform vec2 neck = vec2(140.0, 137.0);
+uniform vec4 eye_l = vec4(-9.0);
+uniform vec4 eye_r = vec4(-9.0);
+uniform float nearer = 0.0;
+uniform float gone = 0.0;
+uniform float crisp = 0.9;
+uniform bool shut = false;
+varying highp vec3 on;
+const vec3 PAL[24] = vec3[24](vec3(0.9569, 0.8902, 0.7373), vec3(0.9216, 0.7961, 0.5961), vec3(0.9412, 0.6588, 0.4078), vec3(0.8627, 0.4980, 0.3451),
+	vec3(0.7686, 0.3294, 0.2471), vec3(0.6118, 0.1843, 0.2706), vec3(0.4196, 0.1216, 0.3059), vec3(0.2392, 0.0941, 0.2706), vec3(0.1020, 0.0510, 0.1255),
+	vec3(0.8471, 0.2510, 0.1098), vec3(0.9098, 0.6902, 0.2510), vec3(0.6588, 0.4235, 0.1725), vec3(0.8314, 0.8392, 0.9098), vec3(0.6627, 0.6510, 0.8000),
+	vec3(0.4314, 0.4235, 0.6588), vec3(0.2706, 0.2353, 0.5098), vec3(0.1647, 0.1412, 0.3451), vec3(0.6627, 0.7686, 0.6039), vec3(0.3725, 0.5608, 0.4314),
+	vec3(0.1843, 0.3333, 0.2824), vec3(0.8196, 0.7451, 0.6039), vec3(0.6588, 0.5490, 0.4392), vec3(0.4784, 0.2510, 0.2196), vec3(0.3294, 0.1569, 0.2275));
+void vertex() {
+	on = vec3(UV, UV2.x);
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	v.xyz *= max(1.0 - nearer / length(v.xyz), 0.05);
+	POSITION = PROJECTION_MATRIX * v;
+}
+const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+bool left_out(vec2 at) { return (BAYER[(int(at.x) & 3) + (int(at.y) & 3) * 4] + 0.5) / 16.0 < gone; }
+vec3 nearest(vec3 c, int seen[16]) {
+	float best = 9.0;
+	vec3 pick = c;
+	for (int i = 0; i < 16; i++) {
+		if (seen[i] < 0) continue;
+		vec3 d = (c - PAL[seen[i]]) * vec3(0.9, 1.2, 0.8);
+		float dd = dot(d, d);
+		if (dd < best) { best = dd; pick = PAL[seen[i]]; }
+	}
+	return pick;
+}
+vec3 shown(vec3 pick) {
+	return OUTPUT_IS_SRGB ? pick : mix(pick / 12.92, pow((pick + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), pick));
+}
+const vec4 LID = vec4(0.0, 0.0, 0.0, 5.0);
+bool within(vec2 at, vec4 box) { return at.x >= box.x && at.x <= box.z + 1.0 && at.y >= box.y && at.y <= box.w + 1.0; }
+int cell_at(vec2 at) {
+	vec2 local = floor(at);
+	if (local.x < 0.0 || local.y < 0.0 || local.x >= 280.0 || local.y >= 220.0) return -1;
+	float below = local.y - (neck.y - 0.6 * abs(local.x - neck.x));
+	float head = 1.0 - smoothstep(-7.0, 3.0, below);
+	return cell_index(local - floor(head_shift * head + body_shift * (1.0 - head) + 0.5));
+}
+float inked(vec2 at, vec2 dx, vec2 dy) {
+	float ink = 0.0;
+	for (int i = 0; i < 32; i++) {
+		float down = (float(i >> 2) + 0.5) / 4.0 - 1.0;
+		int k = cell_at(at + dx * ((float(i & 3) + 0.5) / 4.0 - 0.5) + dy * down);
+		if (k >= 6 && k <= 8) ink += 1.0 - abs(down);
+	}
+	return ink;
+}
+void fragment() {
+	if (left_out(FRAGCOORD.xy)) discard;
+	vec2 at = on.xy / on.z * vec2(280.0, 220.0);
+	vec2 dx = dFdx(at);
+	vec2 dy = dFdy(at);
+	if (max(length(dx), length(dy)) < 1.01) {
+		int k = cell_at(at);
+		if (k < 0) discard;
+		ALBEDO = shown(PAL[k]);
+	} else {
+		vec3 sum = vec3(0.0);
+		float cover = 0.0;
+		float ink = 0.0;
+		float lip = 0.0;
+		int seen[16];
+		bool at_edge = length(dx) > 2.5 && (cell_at(at - dx * 1.5) < 0 || cell_at(at + dx * 1.5) < 0);
+		for (int i = 0; i < 16; i++) {
+			int k = cell_at(at + dx * ((float(i & 3) + 0.5) / 4.0 - 0.5) + dy * ((float(i >> 2) + 0.5) / 4.0 - 0.5));
+			seen[i] = k;
+			if (k < 0) continue;
+			if (k == 10 && at_edge) k = 4;
+			if (k == 5 && at.y < eye_l.y) k = 4;
+			seen[i] = k;
+			sum += PAL[k];
+			cover += 1.0;
+			if (k >= 6 && k <= 8 || k >= 14 && k <= 16 || k == 23) ink += 1.0;
+			if (k >= 6 && k <= 8 || k == 23) lip += 1.0;
+		}
+		if (cover < 8.0) discard;
+		vec3 wide = vec3(0.0);
+		float count = 0.0;
+		for (int i = 0; i < 16; i++) {
+			int k = cell_at(at + (dx * ((float(i & 3) + 0.5) / 4.0 - 0.5) + dy * ((float(i >> 2) + 0.5) / 4.0 - 0.5)) * 3.0);
+			if (k < 0) continue;
+			wide += PAL[k];
+			count += 1.0;
+		}
+		vec3 mean = sum / cover;
+		vec3 pick = nearest(mean + (mean - wide / max(count, 1.0)) * crisp, seen);
+		if (within(at, eye_l + LID) || within(at, eye_r + LID)) {
+			bool dark = ink >= 4.0;
+			if (length(dx) > 2.5) {
+				float line = inked(at, dx, dy);
+				dark = line >= 1.4 && line > inked(at - dy, dx, dy) && line >= inked(at + dy, dx, dy);
+			}
+			if (dark) pick = PAL[shut ? 6 : ink >= 8.0 ? 8 : 7];
+		}
+		vec4 mouth = vec4(mix(eye_l.x, eye_l.z, 0.5), eye_l.y + 26.0, mix(eye_r.x, eye_r.z, 0.5), eye_l.y + 50.0);
+		if (lip >= 3.0 && within(at, mouth)) pick = PAL[lip >= 10.0 ? 6 : 5];
+		ALBEDO = shown(pick);
+	}
+}
+     shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
 uniform vec3 thick : source_color = vec3(0.6627, 0.6510, 0.8000);
 uniform vec3 thin : source_color = vec3(0.4314, 0.4235, 0.6588);
 uniform float speed = 0.35;
@@ -18323,7 +18505,7 @@ RSCC      ˜m: r  »    V	  Û  Ò  ¾  İ  ©  Ø    “  œ  Î  Ô
   –  €  |  İ
   ,          !  ‹  £  )  –    ğ
     k    t  	  y  ’  Ø  *  â  É  h  “  ·  Y  .      4  ü  ù  N    ¸  ù   ñ   ı   ê   ş   Ã  à  ÷  ß  d  ]  w  +  Å  {  ±  ’  ’  ˆ  …  …  ¬  ò  ê  J  +  %  ²        ²  F  Ó  «  »  V  B  Ê  R  †  ‘  Ë  ï    í  ğ  µ  Ê  Ö  ®  3    è  Ï  	  S  é  å  ò  0  ¥  Ø  S               ê         à  ÷    ó   L  2    ç  %  €  …  Å  š  9    ë  ı  t  x  “  b  n  Q  Ÿ  Š  µ  h  —  c    o  p  7  s  g  e  Ï  Ğ  §  ú  	      h  Õ  š  ¾  l  N  a  ‚    a  Œ  o  Q  D  è  }  ƒ  ”    “  ”  ‰  t
-  °  ø  ¯      á  0        ¦  ½      ¶   |   Í   °   G  ˆ  :  >  Ö  ó  Ò  	  İ        ù  +  ğ    Ú  ö  &  Ğ  ‚  °  ¾  ¾  [     R  Ä  á  		  Ê  À    ”  ÿ  §    ù    ,  !  ”  ²  ÿ  V  ;  2  9  A  ’  ñ   ü   2  +  ½  ³  «  Œ  œ  „  “  m  Ï  [  Ù    ˜	    0  5  5  U  {  9    ë   Q      ò   Ş  §  €  |  ˆ  Œ  €  ^  È  [  C  0  0  v  w  š      û    æ  Y    g    —  F  ı  -  3  C  =  „    [	  5  ¹  z  I  İ  ¹  S  4  q  u  f  U  ­  7  Ş  (µ/ı` E+ †=¶>PoÒ°Œ*N¢nAD‘ôÖ 	Ê’MÈN’¬Lr‹¹·LRN¦ÄÊ 2¡#Oì&z¸ûSÛ!ì®3{çLš   A»%¢ìÔWü
+  °  ø  ¯      á  0        ¦  ½      ¶   |   Í   °   G  ˆ  :  >  Ö  ó  Ò  	  İ        ù  +  ğ    Ú  ö  &  Ğ  ‚  °  ¾  ¾  [     R  Ä  á  		  Ê  À    ”  ÿ  §    ù    ,  !  ”  ²  ÿ  V  ;  2  9  A  ’  ñ   ü   2  +  ½  ³  «  Œ  œ  „  “  m  Ï  [  Ù    ˜	    0  5  5  U  {  9    ë   Q      ò   Ş  §  €  |  ˆ  Œ  €  ^  È  [  C  0  0  v  w  š      û    æ  Y    g    —  F  ı  -  3  C  =  „    [	  5  ¹  z  I  İ  ¹  S  4  q  u  f  U  ­  7  á  (µ/ı` E+ †=¶>PoÒ°Œ*N¢nAD‘ôÖ 	Ê’MÈN’¬Lr‹¹·LRN¦ÄÊ 2¡#Oì&z¸ûSÛ!ì®3{çLš   A»%¢ìÔWü
 E>×|	´Cp×Üå›­ŠßyûM
 2Ö#µ{)zp}äM»B;øBŠ±œ<)ç^‹âk+ÍŸü«#g½-é%7)Æ­§Õ"CHU9´Ã"ûÊ×_Uèœ+×WUuC;ÿ¼ŸËåÜâ‡ò´ÑÀ\ı.k¸˜9Õ“]U+ª
 Bc¨* åÈŒCcÛªÚ‘¡ªT×†úĞÌ:Ş>·gë}CÃúÙ9`÷ÿMâÓHEöŸÎÿÎ©	QóA9ŠûK>èhµ®¯\’¹UäN,©jHï2vnW´Ü‰ÓĞqtdû÷|ñÀÆo3_†,¾ŸO¯‚Ëf¸“w|6ÔŠŞ¿Î²”ï!5­NäyµÈk¾‰Eæä(ET;äWb‹ˆ†({îó¤ªêÚœ%%HTuE‹´¤Éí®©RŒÙ®)WšÒâ”_>g4ìI/ÂìØ§f3Zèàc‘VßÇŸjâú‚\=¹ækmİêü›^Õ.ÛsçM¯M;¶R&|Ù{__KNys5®‹TO»8í‘ª
@@ -23188,10 +23370,9 @@ t.Ä©àeĞÅ¤Å€¥5V¡ÅìbÒÒ8±,€Î]#_±=+:Ck3Ö†ÅºÇ2¾	ˆ/Ï+ál"Á`J§r©lvõ(ı;×e“+ù)H
 œctJ5ªñÓSEF&!2¡M‰¹k5B +PêawÒ$º7*)Á§	7í%®:¹›ãIÇ…ÍRõ¥‘jQ°ıT  CwÙŠÖÂ“ŠÈ°Œ¯}k:£ö€vDšÎÀ)µTR©½¿=Æ”Z"r ´=mÑ]/pB&Û'œB¬s»À9^Ä:×MG•éËÏ 4¸E§ş‘Á!äsß¬}ÈòfV§ŞR—ôìò¤Š+Cã’Š`û!`!–ïæz´rvq"³¸H`ıL{ıÜ@2‘Çª,äÖq-"©şá»‡Õ/t…õ9VÔnza›z°¸K<a,®‹f‡fgÆƒ>i@©w IEMKi’úì6Aj‚tvƒÜ²·» w‹DÅ!,›Ì‰Q‹İe5Ş¥TN›±*w£{ú¥…¬Øª­±©*#ìyO‹­p8ò²”×¤aûùÔéj¯2> OÚ˜i°?©¨~©'÷ö“ÁÙ˜pS„®İµ?Éd::—öqt†Ã":§Á‰ñIC¨ñSF„F$I’eáD1jŠ¦ Õ6‘	¨$%Eõ+­%ØĞ"fZBZ¡ÒZN€g5ÖŠ_&†fføEïËœaËWYÀĞO€ĞZ¶ĞŸ&ü©ñÔB‡p“'Î8	Í¢Ì¯kz±á]$“üS„ˆ)*‡ÔƒâóÔqd}áI–{!6“„£Ô—Ã<[Şm`Ù19:7ò‰Ó†£2iaÒ—{ì±2ÊP¢h_DP§%aÀDK?§,ô‰±'šSTJ¥¦ÿùÂ;‘Úm!³|+GdñkÕœO_X 0
 “C+ÜDwå}Éz·eXZéSS_÷İn«øGŸÂıÇR™¼Š7¸²¼··’/»ÕhšáqÔ-Ÿ#º–ç±œƒà–çğ?Èú –0G¹‚Ã¸à°‡Úóx`;ÑÖ:"_øSªøN|{<iè¾3<¸«ÓvÃr²qˆ—b9…Œ…Oß+vPÏ@vtªå‰gaş™:{ÀµN[,ù„Wº‰œ.:<â§ß;|òà7İXJm“‡ƒt]àÂQüQtaî“÷€LÆÍ+°¨O0€Â¹>ÄDMd—÷+rDzk	CƒÆÕ—\£t¹7€[É]î°ïˆ†Äß·Û«¿¿ äÂuÃXÍZùtïiü(µ/ı` m! †­•C wÓüÿÿÿÿ•—¼ä%/yÉK^ò’—IOÚ–¥’I®É½w’=i ,¨ˆ¼ÌiÿÿÿıÔDDDdöÿÿ˜t w u ºÕ´ú¬ïÓ%CÏ~{öîek'Í^ìãg¿¡”=İåò³§››6{xu¶§ÇNÉQË­êÔš´˜¿—íÊqº×´S0Û’S+¦˜«ì¢¥îÏÑ~rs²åêôİÙ	Ú’\_ZÈ¾1ìîh³omwY¶ŸkbÒ)\½­ş“%_£Ø–kÍ³Rg¡!öØÕ÷INEÆãx½¦.¶Æ²;NZq´D“£Õ*Çf*rfI¯/U¢®Ò¶8sÜ¡,Hÿ™v¬ÕO(‹ã§n~r1Â&¡TQÙ³ÓÜéî‚vjİÜhg•/7·Şâinş›²»5«²»"vg¿J†”SoÁ‰¢üœ„*ªª)Œ°ºemõA%Ók÷:ş7­ÿßQB_9]Nb0Ç]×ºeYõàâE:9ì¦gI˜}GÿI~ê‰ésW¹>%9NÒZ7g¦6 }rãŠ˜£P»»ÜàØ¨@`æFÆ&¦ÆD3S’!ÅŒL"˜P	DúŒ<¢Nèäòiñ°tV^T\Rvw%e@”İ•–İ-°ßRåæ–ëçrÊ'M˜,Q’É#EˆÈ=xìĞ‘Ç5hÌÆ-X¬P‘Å	%Hä¤*RCA¬-v!@|ğĞÃ0\°P‚„8`°@Aà°‰)…:.»<¨ÑtC5#I’J†Í1„8UTİp$cb¨ˆH4¥„H´@”H„@‰´@”H„@‰´@”H„@‰´@”H„$_:éÍ"v.3/CiQ×ÉÆÃàˆ‚c»·µ‰bòèñ^¨@pí$+‚IÄ„`E0‰˜¬&‚Á$bB°"˜DLV“ˆ	ÁŠ`1¡üpõ±^’÷@ú¼ZF‘.C€À—ÁƒFF28×?mC/Oê´ˆüî‘G³0YC)–~ÁÆ	Ì”Qº¢?îFŸÅry] #VÑì3iÎ
 R%*×X2Ş×ˆÊálk²˜ä¸ÌPÂÎ‚v[õNšõ\#ˆBõP}>cbÊY>ls˜WvÓİÈÎZ<ªŸhğçÌs>æavaOè„ÄkUåõ¤>+$ÏV¬á#kS{ÕŠ6cŸ–ùbL¹%Ç[„)Œ¦]‹^(ĞG,É£ó§Oªç8.nlºR75ÈMW:Ëì¡ŸÌ¹ù­s*·)ƒº]½ÌRşpÅoàÙ	’v]ËÒG¨2ÏE6=m($Pœä¥¢ü6-:Pò³¿)œ½üSX-—a€fŞæğÈ¦£ÇÃäšLBøÂz¦
-(µ/ı`˜¥ 4&         ÿÿÿÿ        !"#$ %!&"'#($)%*&+',(-).*/+0,1-2.3/405162738495:6;7<8=9>:?;@<A=B>C?D@EAFBGCHDIEJFKGLHMINJOKPLQMRNSOTPUQVRWSXTYUZV[W\X]Y^Z_[`\a]	   node_ids(¹t>DQ3Uô¸pÉ5O7
-æ;¥ÂWBU}g^y#ZØ°ow1÷–LÃV\Èx]®W‚À_˜Üiéæ8hÚóá'6o\µ§fhÜCéA]<ÊK{ªŒc$zºıl‚°~İKwÆSN®n¥Rè>Ï[T~V\Q_Û2/ oÔGs—Æqõ‚>6ÜŸgóãÂaæ^*r0óYZu-4Z“„ª,4gã}ğ×¦6£,Ò,e+wå©/¤)ß…f|'£‹X"Q2¬¸·!«‘•j·à»Ÿ=÷EùHAb¨,ğPPS"Ö7+JQ4V;4b÷Ì>géK\äõT(ë¦lC*Ból<N"±©tCƒ~ó Qf`Y<w¡ËgÓ]
-³ÁË`é+>cµKŸXÚGGKÌqgî™0\IÏ[phrPôIn0‡ŠawÕÊé5xôs¯‰XB½rt‚ú/ıó }àe?K   conn_countspathsid   editable_instance   version|      RSRC€–¨AØJRF
-•öÀ£Z0‚ F¦?pM €Ø–ÿ*·¯ƒËĞ2	¨XZ@É¢÷¶€s¦FáQÊU¼½®˜J6À1C"ÉD&’‰L$™H&2‘Ld"™ÈD2‘‰d"cŠ°°IøßRSCC         [remap]
+(µ/ı`˜½ $&         ÿÿÿÿ        !"#$ %!&"'#($)%*&+',(-).*/+0,1-2.3/405162738495:6;7<8=9>:?;@<A=B>C?D@EAFBGCHDIEJFKGLHMINJOKPLQMRNSOTPUQVRWSXTYUZV[W\X]Y^Z_[`\a]	   node_idsÂ”H#ÆA¢Kò!ÕµÃÆt&$YT%¯çö ¡Àzfî–aãÌd”u
+c-PılãKLÁ¾í¥²FÕ;úóÈ§ LKüOjÔÓ[•¤G›®:VÌ’pW  ]¨˜•fG#¼!ö· á¨Êf'n3.%Ï‹Ë?&v6CXy(â¢±TŠ~ôÆPôË~Àm‰y‹fD4×–*B£¯=%Â¡rXxÍ6×õüHåm\JAÖ)¤£oA:,0Ëfß;—Ş¾ÿ~@mùÃ&â6ï{ØSWdÇı2:Ëi÷!Dÿ[IÜTxƒƒ\*­DçO²M%÷èŒKà(,CŞ¥4ÈÖ¼ÎOŠ_¹b<Ğ9g™ßV·6ÓÉ2W@àu÷7Ä‘™oVnª6,[TZÃCaÕzzÀ&KB†HÈH”ÜÑµƒP!‹ –3ò,­Eœê|Á’[bl[é3øşœQ‡,u   conn_countpathsid   editable_instance   version|      RSRC€—¨QØJRF
+•ö°ƒ‚Z@‚"ŒÓ…pM €Øÿ*·¯Á¥°Ò2µX,£Dk+ëï½­À9S£ğ(%o[¦RäÉ¬_¦Ìl,v2“ÍLæb£3™ÙXìd&7›™ÌÅFgX±IöoCRSCC      [remap]
 
 importer="scene"
 importer_version=1
@@ -40575,9 +40756,9 @@ näìÈ¼È(X‘y‘ùÙù™Oğ 2!² ›à@.Á‚ÈL‚ıÿØ÷¸õ˜÷XñxßqãñÛ±®ãlÇu<
 nÊI9
 ®ÉE9'åš”srOîÉ9¹&ÇäÚnÉ¹İ’k»	Îí”œ’s»¶Kr’‹à’’#rÜ‘#rGnÈ¹!gäŠ‘rl'ä‚Û¹µrk÷À9¶[»çÀù¸îÇù8ÇÀí¸ÇãvÓq7.Çá¸§v\ÚÙ8µK»§ÀÑ¸®ÆÑ8‡ÀÅ¸'ãbœ‹ƒq-îÅ¹¸‡vÜÙ±8´;»gÀ©¸nÅ©¸GÀ¡¸.Å¡8îÄ•8'À•¸» îÀİıx>×ã‘ø_v#ÎìF|Ù‹8³7{³3û²qdWödWvdâÉ.Ä…x²#û±qcâÇnì=ü‡ûğîÃy8±óğb'öÎÃ}Ø…Ø…ı×ƒı×wx°û¯ûºïõîë½¾ë8\×y}×uıÖsİÖqıÖmÖoø¬×:­Ïº¬ÛğX¯á²ë¯NÃ]Ö_İÕW½ÕUÕW]ÕQ}†Ÿzª£ú©›º/õnê¥>ê0\ÔI}ÔEıÓCİÓAıÓ=Ó_ø¦w:§oº¦»ğLoášé,œR (µ/ı` •+ :V- p¥5ÿ‡ç üÿÿÿÿÿŸ µ½'Ù„‘"š{ä^  G½ş½ïû¾¿E×õ ä 2~qŒaüb»xÅ-fñŠQ¬â§Å'&±‰G\bXÄ±‡CÜa{øÃöp‡9|ácxÃÖ0†3œa_˜Âp…)<áK¸ï÷Í7„ù0„Ì·Şn°ŞÎ{ï¼¼·Şyã½à»Œ÷İv'øÀ¶ûÀu˜î×M·€	<÷€<wÜ†[î¸ánûm¶İn›í´×F[í´Ñ¾ŸmößÍ&Àö²É¶·Ø=v‰]c·Ø%vƒİaØvƒ]`·×ıuy]_·×åusİ]×Õus]\÷Ö•umİY×Ö•ukİY—Ö¥ug]Y7ÖuuaİWÖu#úĞ†t¡MèAúÏö3 ÿìç=÷YÏ|Ş³ïœg;ãùÎvsåLç9ËùÍqv3œßìæ5·YÍl^³šÏœf3£ùÌfs™ÅLæ1‹ùËaö2˜¿ìå.c™ËYæ2–·œe-k9ËX¾²”­<e+K¹ÊS¦2•§,å'GÙÉP~²““Üd&'™ÉHV2’—¬ä$#9ğ#9p#¯¾>¸à¯99rõ"#7~Ü8zqÀ‰¹8ñó¿Í‡|n^>\È~—ÈÂd ÿ˜Ç>Şqy¼cëøÆ9Æñilã×˜Æ3†qÆ4UÏ“˜š'òÈzKA¡z–*`ò4­µji,Qáª–Ä¡mx,×ä‘1yÂ°Ö¾Ybò4š©QXü³Ö¢YS-S¿N3qÄ\“¬µ
 lò5kmkmkm™=çĞ†yËdÖZ%Ö:±kà-­µg§±<^kíkm™µ–Î¢eQ=×Òh­M³Ö^k×vXkØõ˜…FNóX´Ö²Ykï­F5«SÍjT¯:ÕªVuªQ}jQ›zÔ¦u©GMjRZÔŸµ§AıiOgºÓœÎ4§1­iLoZÓ™Æô¤/méI[ZÒ”–t¥)=iI?:Ò†ô£½èF+šÑ‹Vô¡m(ÖZk÷øôä5XÀ@ÁŞ]^‚Øá¸3  ‚:;º(  n. ¹qàæ¸ÉµÅ±Á­½©¹¥µ¡±­­vÓÌĞ œ••ÙcÖ’ù²ÖŞÙäi¦}§™®ñĞ‘ãF1^´X‘âD‰!>tØáB…	}øìå-ÀK`g nÀœÜ[ÛZšYŸµM®Ç²¨–‚ÖÚ´ÁREÏsM&ÿOd¹š§Š,ÂUM‡EäŸy
-ÕY"E™<oÇ4UK#zú•¨±¨®BTMStˆm[‹GÀ#j*X<¦jÑ/EÿÔÒ&“%úgW´øç'TOM‡œk‘8(DO9«Äµ<Ñ8kªéiLUâğïXD‹çP‚–Ãd²TÍSu³g ê'LSõ\×´ÍšÇ"à°Dı„€Ò¨¡¬233’¢‚dØ3@‘Ñ¦`c€‰#H´”zÏéó{Æçœßqºç|ñ=§wÌïŸsê}Ôûï9şãèÏñ>ÃÀÓì¥bU¿Â³b´W˜În•v€€6(;°TÂ°Ôœïv­;º*iW4Sí¨´ªYQW¥#íºªsİ+‹«·ËİÛ-Kì>õöë‰Ì­¡}¡“É_Ğ~Á£H¥<$Ø½RrÈ(ğ&ñïPÊspÈÜÒí$8"6 ,[ù¡¨•÷Şp4-ÎµÏ 	Æ”äfã''×aÔ#¥(¸Å†È#i<$fœï2m0§Q^I¨»ø-:¢ «aË„*.>Ş¥äô¤ëy¢ĞÏQ»"¾E\Ú¨U(µ/ı`³õ D     +   ÿÿÿÿ       ' ,(-).*/+0,1-	   node_ids  ¿ÌÌe¡ASåô¸f3£J®ásŸAŠyhßïağ/8êjÈ$RMha-,°hâ<0]•ç9<;ìJsZ2³w˜œ€Hy;0:Ïù~¤š{é!ˆF/¦ÉMÜ_L1{¹Ã3rDãoòæ
-úĞ÷rÂ\<eiƒ®+ A>.ª@®«² `%D*È4şiDº+r5£Hs@gôo¯qhúzQØuSJ6@]0#cãq ò   conn_countpaths 	   id   editable_instance   version|      RSRC Œ$ Â\şW2ã™
-U³‚u*< Û y>m0@Já¨$¥, ;P3¨$Ô’5‰€ú@Â@ÉS, ² 8 RSCC            [remap]
+ÕY"E™<oÇ4UK#zú•¨±¨®BTMStˆm[‹GÀ#j*X<¦jÑ/EÿÔÒ&“%úgW´øç'TOM‡œk‘8(DO9«Äµ<Ñ8kªéiLUâğïXD‹çP‚–Ãd²TÍSu³g ê'LSõ\×´ÍšÇ"à°Dı„€Ò¨¡¬233’¢‚dØ3@‘Ñ¦`c€‰#H´”zÏéó{Æçœßqºç|ñ=§wÌïŸsê}Ôûï9şãèÏñ>ÃÀÓì¥bU¿Â³b´W˜În•v€€6(;°TÂ°Ôœïv­;º*iW4Sí¨´ªYQW¥#íºªsİ+‹«·ËİÛ-Kì>õöë‰Ì­¡}¡“É_Ğ~Á£H¥<$Ø½RrÈ(ğ&ñïPÊspÈÜÒí$8"6 ,[ù¡¨•÷Şp4-ÎµÏ 	Æ”äfã''×aÔ#¥(¸Å†È#i<$fœï2m0§Q^I¨»ø-:¢ «aË„*.>Ş¥äô¤ëy¢ĞÏQ»"¾E\Ú¨U(µ/ı`³õ D     +   ÿÿÿÿ       ' ,(-).*/+0,1-	   node_ids  ã»F
+$·g¾DG8`ÓUF¬û¡ç©lĞBO\>«¸Da¶'0µ	½VÌ;ÌOÃYH;èH2›œ9¤Of:á™<SÛC;ÿg?\¶sŠ$NIzİk' <…	†:eï0’ 0I“ÿ2ù”±\9QTu3Ô2’ú]
+.$(q:ü¥2ÙïÛBG®(Lî-¯ãÛ.S.Q5Ïí;ë´PÍœ-vï–ÊUKW¦eDl¡¡íB      conn_countpaths id   editable_instance   version|      RSRC Œ$ Â\şW2ãI¡!ø˜ĞTàØf Èóiƒr€‰g©ËÈÔ$ê	µ€ä@Í@" >0Pò€, hRSCC            [remap]
 
 importer="scene"
 importer_version=1
